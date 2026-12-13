@@ -1,5 +1,5 @@
 // Cache only the static game files. Save data stays in localStorage.
-const cacheName = 'dustfall-sortie-v10';
+const cacheName = 'dustfall-sortie-v11';
 const assets = [
   'index.html', 'style.css', 'story.js', 'camera.js', 'effects.js', 'assets/plumes.webp', 'stage.js', 'flight.js', 'fleet.js', 'aftermath.js', 'game.js', 'battle.js', 'hero.js', 'title.js', 'poses.js', 'archive.js', 'armory.js', 'media.js', 'bank.js', 'audio.js', 'comms.js', 'assets/comm.webp', 'main.js',
   'assets/cover.webp', 'assets/dunes.webp', 'assets/models.webp', 'assets/desert.webp', 'assets/sector.webp'

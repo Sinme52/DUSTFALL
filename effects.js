@@ -256,3 +256,132 @@ function createPlumePass(gl){
   gl.disable(gl.BLEND);gl.depthMask(true)
  }
 }
+
+// Depth-tested lights and projectiles. Screen-space widths keep distant rounds
+// legible. Each endpoint carries the same clip depth as the solid geometry.
+function createCombatPass(gl){
+ const program=gl.createProgram();
+ function attach(type,source){
+  const shader=gl.createShader(type);
+  gl.shaderSource(shader,source);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program,shader);gl.deleteShader(shader)
+ }
+ attach(gl.VERTEX_SHADER,`#version 300 es
+ layout(location=0) in vec4 start;
+ layout(location=1) in vec4 finish;
+ layout(location=2) in vec4 color;
+ out vec2 uv;
+ flat out vec4 tint;
+ flat out float radius;
+ flat out int kind;
+ void main(){
+  float t=float(gl_VertexID&1),v=float(gl_VertexID>>1)*2.-1.;
+  kind=int(finish.w);radius=start.w;tint=color;
+  vec3 p=mix(start.xyz,finish.xyz,t);
+  vec2 delta=finish.xy-start.xy;
+  if(kind==0||kind==1){
+   uv=vec2(t*2.-1.,v);
+   p.xy+=uv*radius;
+  }else{
+   uv=vec2(t,v);
+   p.xy+=v*radius*vec2(-delta.y,delta.x)/max(length(delta),.01);
+  }
+  gl_Position=vec4(p.xy/vec2(360.,-480.)+vec2(-1.,1.),p.z,1.);
+ }`);
+ attach(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ in vec2 uv;
+ flat in vec4 tint;
+ flat in float radius;
+ flat in int kind;
+ out vec4 pixel;
+ void main(){
+  float d=length(uv);
+  if(kind==0){
+   float r=radius-6.,x=d*radius;
+   if(x>radius)discard;
+   vec4 c=mix(vec4(1.,.97,.73,1.),vec4(1.,.086,.196,1.),smoothstep(.55*r-.5,.55*r+.5,x));
+   c=mix(c,vec4(.46,.03,.106,1.),smoothstep(r-.5,r+.5,x));
+   pixel=mix(c,vec4(.3,.018,.007,.30),smoothstep(r+1.5,r+2.5,x));
+  }else if(kind==1){
+   // Zero alpha with premultiplied blending adds the glow to visible surfaces.
+   vec3 c=mix(vec3(1.,1.,.86),tint.rgb,smoothstep(0.,.48,d));
+   pixel=vec4(c*tint.a*max(0.,1.-d*d)*(1.-smoothstep(.35,1.,d)),0.);
+  }else if(kind==2){
+   vec3 c=mix(vec3(1.,.97,.77),tint.rgb,smoothstep(0.,.45,uv.x));
+   pixel=vec4(c*tint.a*(1.-uv.x)*(1.-smoothstep(.45,1.,abs(uv.y))),0.);
+  }else{
+   vec3 c=mix(vec3(1.),tint.rgb,smoothstep(.18,.39,abs(uv.y)));
+   float a=1.-smoothstep(.75,1.,abs(uv.y));
+   pixel=vec4(c*a,a);
+  }
+ }`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ const vao=gl.createVertexArray(),buffer=gl.createBuffer();
+ gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ for(let k=0;k<3;k++){
+  gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,4,gl.FLOAT,false,48,k*16);
+  gl.vertexAttribDivisor(k,1)
+ }
+ let data=new Float32Array(12*128);
+ return function drawCombat(g,cam,plan){
+  if(g.down||g.scene?.boss)return;
+  let count=0;
+  function point(x,y,h=50){
+   const q=cam.project(x,y,h);
+   q.z=cam.depth(x,y,h);
+   return q
+  }
+  function add(kind,a,b,r,color=0,alpha=1){
+   if(a.s<=0||b.s<=0||r<=0)return;
+   if(count===data.length){
+    const larger=new Float32Array(data.length*2);larger.set(data);data=larger
+   }
+   data[count++]=a.x;data[count++]=a.y;data[count++]=a.z;data[count++]=r;
+   data[count++]=b.x;data[count++]=b.y;data[count++]=b.z;data[count++]=kind;
+   data[count++]=(color>>16)/255;data[count++]=(color>>8&255)/255;
+   data[count++]=(color&255)/255;data[count++]=alpha
+  }
+  const p=plan.player,h=p.height??50,c=Math.cos(p.angle),s=Math.sin(p.angle);
+  const nozzle=(side,fwd,height)=>point(p.x+side*c+fwd*s,p.y+(side*s-fwd*c)/cam.aspect,height);
+  const power=plan.boost+.43*Math.min(1,Math.hypot(p.vx,p.vy)/370);
+  const rear=Math.cos(cam.yaw-p.angle);
+  for(const side of [-1,1]){
+   const k=.81+.12*Math.sin(38*plan.time+side);
+   const tip=nozzle(side*26,-12,h-44),floor=nozzle(side*26,-15,p.y-g.scroll>945?15:4);
+   add(1,floor,floor,(14+power*12)*floor.s*k,0xf78024,.82);
+   add(1,tip,tip,10*tip.s*k,0xff790c);
+   if(rear<.14)continue;
+   const a=nozzle(13*side,-32,h+11),b=nozzle(13*side,-58-power*50,h-12-power*10);
+   add(2,a,b,5*a.s*k,0xff710e,rear*.76);
+   add(1,a,a,12*a.s*k,0xff640a,rear*.85)
+  }
+  if(!g.scene){
+   if(firing(g)){
+    const q=point(...muzzle(p).world);
+    add(1,q,q,16*q.s,0xffa516)
+   }
+   for(const shot of g.shots){
+    const length=Math.min(shot.travel,shot.id===3?85:26);
+    const head=Math.max(0,1-shot.travel/shot.converge),tail=Math.max(0,1-(shot.travel-length)/shot.converge);
+    const a=point(shot.x+head*shot.offsetX,shot.y+head*shot.offsetY);
+    const b=point(shot.x-Math.cos(shot.a)*length+tail*shot.offsetX,shot.y-Math.sin(shot.a)*length+tail*shot.offsetY);
+    const r=shot.r*Math.max(.74,a.s),color=parseInt(shot.color.slice(1),16);
+    add(3,a,b,r,color);add(1,a,a,r*1.25,color)
+   }
+   for(const arc of g.arcs)add(3,point(arc.x,arc.y),point(arc.tx,arc.ty),4,0x8725fb);
+   for(const b of g.bullets){
+    const q=point(b.x,b.y);
+    add(0,q,q,Math.max(5.8,b.r*q.s)+6)
+   }
+  }
+  if(!count)return;
+  gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW,0,count);
+  gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,count/12);
+  gl.disable(gl.BLEND);gl.depthMask(true)
+ }
+}

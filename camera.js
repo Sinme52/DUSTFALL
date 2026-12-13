@@ -92,11 +92,12 @@ function shotPlan(g){
  plan.time=g.t+s.time;
  if(!s.boss){
   const push=ease((u-.39)/.52),hover=ease((u-.10)/.33);
-  const y=mix(1130,g.p.y,push),height=mix(59,89,hover)-39*ease((u-.6)/.4);
+  const y=mix(1130,g.p.y,push),height=mix(69,89,hover)-39*ease((u-.6)/.4);
   const orbit=ease((u-.06)/.69),out=ease((u-.65)/.35);
   plan.player={...g.p,y,height,angle:.14*Math.sin(u*Math.PI),vx:0,vy:-440*Math.sin(push*Math.PI)};
   plan.boost=hover*(1-ease((u-.72)/.28));
-  plan.lens=blendView([2.53*(1-orbit),.20+.23*orbit,3.86-orbit*1.37,1/465,360+30*Math.sin(plan.player.angle),y-22,0,1.395,height],g.lens,out)
+  const pitch=.20+.23*orbit+.075*Math.sin(orbit*Math.PI);
+  plan.lens=blendView([2.53*(1-orbit),pitch,3.86-orbit*1.37,1/465,360+30*Math.sin(plan.player.angle),y-22,0,1.395,height],g.lens,out)
  }else{
   const air=[1,4,6].includes(g.n),entry=ease((u-.05)/.405),arrival=1-entry;
   const hit=Math.max(0,1-Math.abs(u-.46)*10);

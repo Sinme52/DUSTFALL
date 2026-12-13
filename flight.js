@@ -62,7 +62,7 @@ const flight=(()=>{
  in vec4 shade;
  out vec4 pixel;
  void main(){pixel=vec4(shade.rgb*shade.a,shade.a);}`;
- let program,uniforms,ready=false,landscape,drawClouds;
+ let program,uniforms,ready=false,landscape,drawClouds,drawCombat;
  function initialize(){
   if(!gl||!window.DecompressionStream)return;
   program=gl.createProgram();
@@ -77,6 +77,7 @@ const flight=(()=>{
   uniforms=Object.fromEntries(['bones','pose','placement','center','effect','camera','eye','shadowPlane','flash'].map(n=>[n,gl.getUniformLocation(program,n)]));
   if(typeof createStage==="function")landscape=createStage(gl);
   drawClouds=createPlumePass(gl);
+  drawCombat=createCombatPass(gl);
   ready=true
  }
  function init(){try{initialize()}catch(e){console.warn('3D',e)}}
@@ -179,13 +180,14 @@ const flight=(()=>{
   gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,255);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);
   gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.uniform1f(uniforms.shadowPlane,plan.player.y>945?14:2);
-  hulls();actors(true);
+  hulls();actors();
   gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
-  gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniform1f(uniforms.shadowPlane,0);
+  // Keep the terrain and deck depth for every solid object in this frame.
+  gl.uniform1f(uniforms.shadowPlane,0);
   hulls();
-  if(!g.down)gl.clear(gl.DEPTH_BUFFER_BIT);
-  actors(false);
+  actors();
   drawClouds(clouds);
+  drawCombat(g,cam,plan);
   function hulls(){
    for(const d of g.wrecks){
     const y=d.z+g.scroll;
@@ -193,7 +195,7 @@ const flight=(()=>{
     render(d.id,d.x,y*cam.aspect,unitSize(d.id,d.boss),d.yaw,0,d.roll,0,0,0,0,d.landed?-.94:-.48,1,true,d.height,d.kit)
    }
   }
-  function actors(shadow){
+  function actors(){
   for(const a of g.enemies){
    const e=a.boss?plan.boss:a;
    if(!e||e.y<-170&&!e.boss)continue;
@@ -209,7 +211,6 @@ const flight=(()=>{
   }
   if(g.down)return;
   const p=plan.player,v=Math.hypot(p.vx,p.vy)/410;
-  if(!g.scene&&!shadow)gl.clear(gl.DEPTH_BUFFER_BIT);
   render(0,p.x,p.y*cam.aspect,sizes[0],Math.PI-p.angle,0,p.vx*.00054,plan.time,p.vx/420,v,
     g.scene?0:+firing(g),0,p.immune>0&&Math.floor(p.immune*13)%2?.44:1,false,(p.height??50)+Math.sin(plan.time*7)*2,save.load[g.gun])
   }

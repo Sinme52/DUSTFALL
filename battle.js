@@ -10,32 +10,6 @@ function combatUI(active){
   mode.title='視点切替（V）　'+cameraModes[(g.view+1)%cameraModes.length]+'へ'
  }
 }
-function glow(x,y,r,tint){
- if(r<=0||!isFinite(r))return;
- const grad=ctx.createRadialGradient(x,y,0,x,y,r);
- grad.addColorStop(0,'#fffeda');grad.addColorStop(.18,'#fff1aa');grad.addColorStop(.43,tint+'c4');grad.addColorStop(1,tint+'00');circle(x,y,r,grad)
-}
-function boost(plan,cam){
- const p=plan.player,h=p.height??50,t=plan.time;
- if(run.scene?.boss)return;
- const power=plan.boost+.43*Math.min(1,Math.hypot(p.vx,p.vy)/370),a=p.angle;
- const point=(side,fwd,up)=>cam.project(p.x+side*Math.cos(a)+fwd*Math.sin(a),p.y+(side*Math.sin(a)-fwd*Math.cos(a))/cam.aspect,h+up);
- const rear=Math.cos(cam.yaw-p.angle);
- ctx.save();ctx.globalCompositeOperation='lighter';
- for(let side of [-1,1]){
-  const k=.81+.12*Math.sin(38*t+side),tip=point(side*26,-12,-44),floor=point(side*26,-15,4-h);
-  glow(floor.x,floor.y,(14+power*12)*floor.s*k,'#f78024');
-  if(tip.s>0)glow(tip.x,tip.y,10*tip.s*k,'#ff790c');
-  if(rear<.14)continue;
-  const u=point(13*side,-32,11),v=point(13*side,-58-power*50,-12-power*10);
-  if(u.s<=0||v.s<=0)continue;
-  ctx.globalAlpha=clamp(rear,.25,1)*.76;
-  const trail=ctx.createLinearGradient(u.x,u.y,v.x,v.y);
-  trail.addColorStop(0,'#fff7c8');trail.addColorStop(.41,'#ff802899');trail.addColorStop(1,'#ff531000');
-  line(u.x,u.y,v.x,v.y,trail,9*u.s*k);glow(u.x,u.y,12*u.s*k,'#ff640a')
- }
- ctx.restore()
-}
 function sceneOverlay(g,cam,plan){
  const s=g.scene,t=s.time/s.length,b=s.boss,n=g.n;
  const alpha=ease(t/.09)*(1-ease(b?(t-.81)/.19:(t-.62)/.17));
@@ -115,37 +89,6 @@ function combatOverlay(g,cam){
   const p=at(g.aim.x,g.aim.y);
   if(p.s>0&&p.y<915)reticle({x:p.x,y:p.y,boss:g.aim.boss,r:g.aim.r*p.s},g.t)
  }
- const p=g.p,center=at(p.x,p.y);
- for(let s of [-1,1]){
-  const x=center.x,y=center.y,r=center.s;
-  line(x+s*25*r,y+51*r,x+s*36*r,y+42*r,'#13353a',6);
-  line(x+s*25*r,y+51*r,x+s*36*r,y+42*r,'#62f5ff',3)
- }
- if(firing(g)){
-  const m=muzzle(p),q=at(p.x+m.x,p.y+m.y);
-  glow(q.x,q.y,16*q.s,'#ffa516')
- }
- for(const b of g.shots){
-  const l=Math.min(b.travel,b.id===3?85:26);
-  const f=Math.max(0,1-b.travel/b.converge),prev=Math.max(0,1-(b.travel-l)/b.converge);
-  const q=at(b.x+f*b.offsetX,b.y+f*b.offsetY);
-  const w=at(b.x-Math.cos(b.a)*l+prev*b.offsetX,b.y-Math.sin(b.a)*l+prev*b.offsetY);
-  if(q.s<=0||w.s<=0||q.y>1150||w.y>1150)continue;
-  const r=b.r*Math.max(.74,q.s);
-  line(q.x,q.y,w.x,w.y,'#193a5288',r*2.2);line(q.x,q.y,w.x,w.y,b.color,r*1.55);
-  line(q.x,q.y,w.x,w.y,'#fff',r*.6);circle(q.x,q.y,r,b.color)
- }
- for(const a of g.arcs){
-  const u=at(a.x,a.y),v=at(a.tx,a.ty);
-  if(u.s<=0||v.s<=0)continue;
-  line(u.x,u.y,v.x,v.y,'#8725fb',7);line(u.x,u.y,v.x,v.y,'#fff',3)
- }
- for(const b of g.bullets){
-  const u=at(b.x,b.y),r=Math.max(5.8,b.r*u.s);
-  if(u.s<=0||u.y>1040)continue;
-  circle(u.x,u.y,r+6,'#ff10064d');circle(u.x,u.y,r+2,'#75081b');
-  circle(u.x,u.y,r,'#ff1632');circle(u.x,u.y,r*.55,'#fff7ba')
- }
 }
 function draw(){
  const g=run,active=flight.begin(g.n,settings.models!==false);
@@ -162,7 +105,6 @@ function draw(){
  const frame=effects.project(g,cam);
  flight.battlefield(g,cam,plan,frame.clouds);
  ctx=overlay;ctx.clearRect(0,0,W,H);
- if(!g.down)boost(plan,cam);
  if(g.scene){sceneOverlay(g,cam,plan);return}
  effects.details(frame);
  if(g.down)return;

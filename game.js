@@ -151,10 +151,11 @@ function muzzle(p){
  if(run.camera){
   const cam=run.camera,roll=p.vx*.00054;
   const side=up*Math.sin(roll)-8*x*Math.cos(roll);
-  const at=cam.project(p.x+side*c+forward*s,p.y+(side*s-forward*c)/cam.aspect,
-   50+up*Math.cos(roll)+8*x*Math.sin(roll)+Math.sin(run.t*7)*2);
+  const world=[p.x+side*c+forward*s,p.y+(side*s-forward*c)/cam.aspect,
+   50+up*Math.cos(roll)+8*x*Math.sin(roll)+Math.sin(run.t*7)*2];
+  const at=cam.project(...world);
   const origin=cam.unproject(at.x,at.y);
-  return {x:origin.x-p.x,y:origin.y-p.y}
+  return {x:origin.x-p.x,y:origin.y-p.y,world}
  }
  const top=forward*.696+up*.718;
  return {x:-8*x*c+top*s,y:-8*x*s-top*c}
@@ -532,10 +533,6 @@ function drawFlat(){
   const flare=ctx.createRadialGradient(x,y,0,x,y,17);
   flare.addColorStop(0,'#fff');flare.addColorStop(.24,'#fff7b3');flare.addColorStop(1,'#ff801100');
   circle(x,y,17,flare)
- }
- for(let s of [-1,1]){
-  line(p.x+s*25,p.y+51,p.x+s*36,p.y+42,'#13353a',6);
-  line(p.x+s*25,p.y+51,p.x+s*36,p.y+42,'#62f5ff',3)
  }
  drawShots(g);
  ctx.restore();hud(g)
