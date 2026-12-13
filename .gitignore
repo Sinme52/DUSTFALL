@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+/DUSTFALL-3D-v*.html
+/KESTREL-VI.glb
+/NOAH/models/

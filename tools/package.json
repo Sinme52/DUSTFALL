@@ -1,0 +1,1 @@
+{"name":"dustfall-flight-tools","private":true,"type":"module","dependencies":{"esbuild":"^0.25.5","meshoptimizer":"^1.1.1","three":"^0.176.0"}}
